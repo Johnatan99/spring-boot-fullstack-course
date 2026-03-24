@@ -1,0 +1,46 @@
+# Check port:
+
+netstate -aof | findstr 5432
+
+# Create Network:
+
+docker create network library-network
+
+# Rodar container Postgre na versão 18.1:
+
+docker run --name librarydb  -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_USER=postgres -e POSTGRES_DB=library -v pgdata:/var/lib/postgresql -d --network library-network postgres:18.1
+
+# Rodar Pgadmin4:
+
+docker run --name pgadmin4 -p 15432:80 -e PGADMIN_DEFAULT_EMAIL=admin@admin.com -e PGADMIN_DEFAULT_PASSWORD=admin -d --network library-network dpage/pgadmin4 8.9
+
+# URI:
+
+http://localhost:8080/oauth2/authorize?response_type=code&client_id=client&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fauthorized
+
+- http://localhost:8080/oauth2/authorize?
+- response_type = code
+- client_id = client
+- redirect_uri =
+
+docker run --name librarydb-prod -e POSTGRES_PASSWORD=postgresprod -e POSTGRES_USER=postgresprod -e POSTGRES_DB=library -p 5433:5432 -d --network library-network postgres:16.3
+
+./mvnw clean package -DskipTests
+
+java -jar ./target/libraryapi-0.0.1-SNEPSHOT.jar
+
+docker build --tag cursodevbase/libraryapi .
+
+docker run --name libraryapi-production -e DATASOURCE_URL=jdbc:postgresql://librarydb-prod:5432/library -e DATASOURCE_USERNAME=postgresprod -e DATASOURCE_PASSWORD=postgresprod --network library-network -d -p 8080:8080 -p 9090:9090 cursodevbase/libraryapi
+
+# Para enviar a imagem para o Docker Hub:
+
+docker tag <nome-da-imagem> <usuario-hub/nome-escolhido> <version>
+
+docker login
+
+docker push <nome-da-imagem>
+
+# Rodar na AWS
+
+sudo docker run --name libraryapi -e DATASOURCE_URL=jdbc:postgresql://libraryapi-database.c56qe28yujos.us-east-2.rds.amazonaws.com:5432/library -e DATASOURCE_USERNAME=postgres -e DATASOURCE_PASSWORD=postgres -p 8080:8080 -p 9090:9090 johnatan99/libraryapi
